@@ -1,3 +1,5 @@
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -26,10 +28,10 @@ const CONSTRAINTS = {
   ],
 };
 
-async function withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+async function withClient<T>(fn: (client: Client) => Promise<T>, entry = mcpJs): Promise<T> {
   const transport = new StdioClientTransport({
-    command: 'node',
-    args: [mcpJs],
+    command: process.execPath,
+    args: [entry],
     cwd: process.cwd(),
     stderr: 'pipe',
   });
@@ -50,6 +52,22 @@ function structured(result: Awaited<ReturnType<Client['callTool']>>): Record<str
 }
 
 describe('dcv-mcp stdio server', () => {
+  it.skipIf(process.platform === 'win32')('initializes through an npm-style bin symlink', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'dcv-mcp-bin-'));
+    const bin = path.join(dir, 'dcv-mcp');
+
+    try {
+      await symlink(mcpJs, bin);
+      await withClient(async (client) => {
+        expect(client.getServerVersion()?.name).toBe('dcv-mcp');
+        const { tools } = await client.listTools();
+        expect(tools.map((tool) => tool.name)).toContain('validate');
+      }, bin);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('lists the validate/why/graph + list-constraints/explain/suggest-fix tools', async () => {
     await withClient(async (client) => {
       const result = await client.listTools();
