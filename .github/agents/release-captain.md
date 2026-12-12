@@ -18,8 +18,8 @@ publish step**. See `RELEASE.md` for the canonical flow.
 - **Never tag/push without explicit maintainer approval.** The maintainer pushes
   the tag (or approves you doing so) — do not push tags autonomously.
 - **No publish without the gates:** `npm run check` green, `npm audit --omit=dev`
-  clean (or triaged), and publish credentials present (`NPM_TOKEN` secret or
-  trusted-publisher OIDC; the workflow needs `id-token: write` for provenance).
+  clean (or triaged), and the npm trusted publisher configured for this
+  repository and `publish.yml` (the workflow needs `id-token: write`).
 - **Stop and report** at any failed gate or missing credential — never paper over.
 - The package version, `package-lock.json`, `server.json`, and the MCP runtime
   version must all agree before tagging.
@@ -52,8 +52,9 @@ publish step**. See `RELEASE.md` for the canonical flow.
 6. **Version alignment.** Confirm `package.json`, `package-lock.json`, and
    `server.json` all read the target version, and the `dcv-mcp` runtime version
    matches (`createDcvMcpServer()` derives it from `package.json`).
-7. **Credentials check.** Confirm `NPM_TOKEN` (or OIDC trusted publishing) is
-   configured and the workflow has `id-token: write`. If missing → **stop**.
+7. **Credentials check.** Ask the maintainer to confirm the npm trusted publisher
+   (GitHub Actions, this repository, `publish.yml`) is configured on npmjs.com and
+   that the workflow has `id-token: write`. If not → **stop**.
 8. **Pack preview.** `npm pack --dry-run --json` — confirm `name@<target>` and that
    `mcp/` + `server.json` are included. (Reflects the real artifact because the
    version is already set in step 3.)
