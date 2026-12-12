@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- Invalid or unreadable order files now stop CLI and MCP validation with the filename and, for invalid rules, the entry index. Previously a broken file could make failing tokens pass.
 - `dcv-mcp` now starts when npm or npx launches it through a symbolic link. Bare
   `npx design-constraint-validator` still runs the CLI; select `dcv-mcp` explicitly
   for MCP.

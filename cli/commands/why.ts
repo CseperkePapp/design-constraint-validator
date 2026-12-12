@@ -7,6 +7,7 @@ import { loadTokensWithBreakpoint, mergeTokens, parseBreakpoints, type Breakpoin
 import { Engine } from '../../core/engine.js';
 import { loadConfig } from '../config.js';
 import type { ConstraintIssue } from '../../core/engine.js';
+import { OrderFileError } from '../order-file.js';
 import { setupConstraints } from '../constraint-registry.js';
 
 export async function whyCommand(options: WhyOptions): Promise<void> {
@@ -119,8 +120,9 @@ export async function whyCommand(options: WhyOptions): Promise<void> {
           }));
         }
       }
-    } catch {
-      // If constraint analysis fails, fall back to provenance-only report.
+    } catch (error) {
+      if (error instanceof OrderFileError) throw error;
+      // Other analysis failures still allow provenance-only output.
     }
   }
 

@@ -9,6 +9,7 @@ import { explain as explainWhy, type WhyReport } from '../core/why.js';
 import { Engine } from '../core/engine.js';
 import { ConstraintsSchema } from '../cli/config-schema.js';
 import { loadConfig } from '../cli/config.js';
+import { OrderFileError } from '../cli/order-file.js';
 import { discoverConstraints } from '../cli/constraint-registry.js';
 import { validate, type ValidateResult } from '../cli/validate-api.js';
 import type { DcvConfig } from '../cli/types.js';
@@ -99,6 +100,10 @@ function errorMessage(error: unknown): string {
 }
 
 function toFailure(tool: DcvMcpToolName, error: unknown): ToolFailure {
+  if (error instanceof OrderFileError) {
+    return { ok: false, tool, error: { code: 'invalid_config', message: error.message, details: { path: error.path } } };
+  }
+
   if (error instanceof ToolExecutionError) {
     return {
       ok: false,

@@ -17,6 +17,17 @@ directory.
 The default constraints directory is `themes/`. Use `--constraints-dir` to use
 another directory name.
 
+Order files are optional for typography, spacing, layout and color. When an
+axis has a breakpoint override such as `typography.sm.order.json`, DCV uses
+that file in place of its global rules. An explicit `{"order":[]}` disables
+those rules for that breakpoint.
+
+Each entry must be an array of exactly three items with two non-empty token
+IDs and a `<=` or `>=` operator between them. An unreadable file, invalid JSON
+or a malformed rule stops validation. The CLI exits with code 2 even with
+`--fail-on off`. MCP returns `invalid_config`. Errors include the file path
+and identify malformed entries by zero-based index, such as `order[1]`.
+
 ## Monotonic Constraints
 
 Monotonic rules enforce ordering relationships between tokens.
