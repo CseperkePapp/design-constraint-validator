@@ -101,6 +101,27 @@ describe('dcv-mcp stdio server', () => {
     });
   });
 
+  it('accepts nested records and rejects malformed constraints over stdio', async () => {
+    await withClient(async (client) => {
+      const bad = await client.callTool({
+        name: 'validate',
+        arguments: { tokens: TOKENS, constraints: { wcag: 'invalid' } },
+      });
+      expect(bad.isError).toBe(true);
+      const result = await client.callTool({
+        name: 'explain',
+        arguments: {
+          tokens: TOKENS, constraints: CONSTRAINTS, constraintsDir: '__none__',
+          violation: {
+            ruleId: 'wcag-contrast', nodes: ['color.text', 'color.bg'],
+            context: { required: 4.5, extra: { values: [true, null, 2] } },
+          },
+        },
+      });
+      expect(structured(result)).toMatchObject({ ok: true, tool: 'explain', kind: 'wcag' });
+    });
+  });
+
   it('calls suggest-fix over stdio and returns a verified candidate', async () => {
     await withClient(async (client) => {
       const result = await client.callTool({
