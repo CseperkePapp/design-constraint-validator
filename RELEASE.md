@@ -38,7 +38,10 @@ git push origin refs/tags/vX.Y.Z
 
 Creating the same tag on the approved commit through GitHub Releases also
 triggers the workflow. A release page is optional. The SBOM workflow attaches
-JSON and XML inventories to a published GitHub Release.
+JSON and XML inventories to a published GitHub Release. If an inventory is
+missing, run **Generate SBOM** from `main` and enter the existing release tag
+in `release_tag`. It reads the tagged source and attaches only missing files.
+Leaving the tag blank generates workflow artifacts only.
 
 - Watch [Publish to npm](https://github.com/CseperkePapp/design-constraint-validator/actions/workflows/publish.yml).
   The job runs the production audit, checks the build and tag, publishes and
