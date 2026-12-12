@@ -6,12 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-12
+
 ### Fixed
 
-- Invalid or unreadable order files now stop CLI and MCP validation with the filename and, for invalid rules, the entry index. Previously a broken file could make failing tokens pass.
-- `dcv-mcp` now starts when npm or npx launches it through a symbolic link. Bare
-  `npx design-constraint-validator` still runs the CLI; select `dcv-mcp` explicitly
-  for MCP.
+- A broken order file could make failing tokens pass. CLI validation now exits
+  with code 2 and MCP reports `invalid_config` with the file path. Invalid rules
+  include their index. Missing optional files still use the normal fallback.
+- `dcv-mcp` now starts through npm and npx symbolic links. Bare
+  `npx design-constraint-validator` still launches the CLI.
+- npm version changes now update the MCP manifest. CI tests both executables
+  from the tarball before release and checks the published MCP record after npm.
+
+### Dependencies
+
+- Updated the MCP SDK to 1.32.2 and Zod to 4.6.7. Refreshed the lockfile and
+  development tools. Use Node 24 for development. CI covers Node 22, 24 and 26.
 
 ## [2.3.0] - 2026-06-14
 
