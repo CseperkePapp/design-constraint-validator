@@ -11,7 +11,8 @@
  * - All entry points (validate, set, graph) use this registry for consistency
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { loadOrderFile } from './order-file.js';
 import { isAbsolute, join } from 'node:path';
 import type { Engine, ConstraintIssue, ConstraintPlugin } from '../core/engine.js';
 import type { Breakpoint } from '../core/breakpoints.js';
@@ -152,46 +153,13 @@ export function discoverConstraints(opts: DiscoveryOptions): ConstraintSource[] 
     sources.push({ type: 'custom-threshold', rules });
   }
 
-  // A breakpoint uses its own `<axis>.<bp>.order.json` when present, but MUST fall
-  // back to the global `<axis>.order.json` otherwise — without this, any axis
-  // lacking a per-bp file (e.g. spacing) contributed ZERO constraints under
-  // --breakpoint/--all-breakpoints, a silent false-pass (TASK-034).
-  const orderPathFor = (base: string): string | undefined => {
-    const bpPath = bp ? join(constraintsRoot, `${base}.${bp}.order.json`) : undefined;
-    if (bpPath && existsSync(bpPath)) return bpPath;
-    const globalPath = join(constraintsRoot, `${base}.order.json`);
-    return existsSync(globalPath) ? globalPath : undefined;
-  };
-
-  // 5. Order files (monotonic constraints)
-  const axes = ['typography', 'spacing', 'layout'] as const;
-  for (const axis of axes) {
-    const orderPath = orderPathFor(axis);
-    if (orderPath) {
-      try {
-        const data = JSON.parse(readFileSync(orderPath, 'utf8'));
-        const orders: OrderRule[] = data.order || [];
-        if (orders.length > 0) {
-          sources.push({ type: 'order-file', axis, orders, path: orderPath });
-        }
-      } catch {
-        // Silently skip malformed order files (consistent with old behavior)
-      }
-    }
-  }
-
-  // 6. Color lightness order files (same bp → global fallback)
-  const colorOrderPath = orderPathFor('color');
-  if (colorOrderPath) {
-    try {
-      const data = JSON.parse(readFileSync(colorOrderPath, 'utf8'));
-      const orders: OrderRule[] = data.order || [];
-      if (orders.length > 0) {
-        sources.push({ type: 'lightness-file', orders, path: colorOrderPath });
-      }
-    } catch {
-      // Silently skip malformed color order files
-    }
+  // Numeric and color orders share selection and validation with graph --hasse.
+  for (const axis of ['typography', 'spacing', 'layout', 'color']) {
+    const file = loadOrderFile(constraintsRoot, axis, bp);
+    if (!file?.orders.length) continue;
+    sources.push(axis === 'color'
+      ? { type: 'lightness-file', ...file }
+      : { type: 'order-file', axis, ...file });
   }
 
   // 7. Cross-axis rules (global)

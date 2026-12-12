@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { loadOrderFile, OrderFileError } from '../order-file.js';
 import type { GraphOptions } from '../types.js';
 import { flattenTokens, type FlatToken } from '../../core/flatten.js';
 import { exportGraphImage } from '../../core/image-export.js';
@@ -65,13 +66,9 @@ export async function graphCommand(options: GraphOptions): Promise<void> {
       const ext = baseFmt === 'mermaid' ? 'mmd' : 'dot';
       const outDir = 'dist/graphs'; const baseFile = `${outDir}/${name}${suffix}-hasse.${ext}`;
       try {
-        // Mirror discoverConstraints (TASK-034/035 B): under --breakpoint use the
-        // per-bp order file when present, else fall back to the global one — so the
-        // bp-labeled Hasse output actually reflects the bp poset, not the global.
-        const bpSrc = breakpoint ? `${constraintsDir}/${name}.${breakpoint}.order.json` : undefined;
-        const src = bpSrc && existsSync(bpSrc) ? bpSrc : `${constraintsDir}/${name}.order.json`;
-        if (!existsSync(src)) { console.error(`❌ Order constraint file not found: ${src}`); process.exit(1); }
-        const { order } = JSON.parse(readFileSync(src, 'utf8'));
+        const file = loadOrderFile(constraintsDir, name, breakpoint);
+        if (!file) { console.error(`Order constraint file not found: ${constraintsDir}/${name}.order.json`); process.exit(1); }
+        const order = file.orders;
         const { buildPoset, transitiveReduction, toMermaidHasseStyled, toDotHasseStyled, filterByPrefix, filterExcludePrefix, khopSubgraph, pickSeedsByPattern } = await import('../../core/poset.js');
         let g = buildPoset(order);
         if (filterPrefixes.length) g = filterByPrefix(g, filterPrefixes);
@@ -189,7 +186,11 @@ export async function graphCommand(options: GraphOptions): Promise<void> {
           const message = (onlyViolations || highlightViolations) && !hasViolations ? `✓ Wrote ${baseFile} (no violations in slice)` : `✓ Wrote ${baseFile}`;
           console.log(message);
         }
-      } catch (error) { console.error(`❌ Error generating Hasse diagram for ${breakpoint}:`, error); process.exit(1); }
+      } catch (error) {
+        if (error instanceof OrderFileError) throw error;
+        console.error(`Error generating Hasse diagram for ${breakpoint}:`, error);
+        process.exit(1);
+      }
     }
     return; }
   for (const breakpoint of plan) {
