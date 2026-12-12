@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { resolve } from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -85,7 +85,15 @@ export async function startStdioServer(): Promise<void> {
 
 function isEntrypoint(): boolean {
   const entry = process.argv[1];
-  return entry !== undefined && resolve(fileURLToPath(import.meta.url)) === resolve(entry);
+  if (!entry) return false;
+
+  // npm/npx can leave a .bin symlink in argv[1] while Node resolves the module URL.
+  try {
+    return realpathSync.native(entry) === realpathSync.native(fileURLToPath(import.meta.url));
+  } catch {
+    // Importing the library must not depend on the host's argv pointing at a file.
+    return false;
+  }
 }
 
 if (isEntrypoint()) {

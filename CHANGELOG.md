@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Fixed
+
+- `dcv-mcp` now starts when npm or npx launches it through a symbolic link. Bare
+  `npx design-constraint-validator` still runs the CLI; select `dcv-mcp` explicitly
+  for MCP.
+
 ## [2.3.0] - 2026-06-14
 
 > Adds theme/breakpoint awareness to `why`/`graph` and clears the round-2 sweep
