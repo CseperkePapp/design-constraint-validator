@@ -12,10 +12,10 @@ export interface JsonObject {
 const jsonPrimitiveSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
 export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
-  z.union([jsonPrimitiveSchema, z.array(jsonValueSchema), z.record(jsonValueSchema)]),
+  z.union([jsonPrimitiveSchema, z.array(jsonValueSchema), z.record(z.string(), jsonValueSchema)]),
 );
 
-export const jsonObjectSchema: z.ZodType<JsonObject> = z.record(jsonValueSchema);
+export const jsonObjectSchema: z.ZodType<JsonObject> = z.record(z.string(), jsonValueSchema);
 
 export const tokenInputShape = {
   tokens: jsonObjectSchema
@@ -53,7 +53,7 @@ export const violationInputSchema = z
     message: z.string().optional(),
     nodes: z.array(z.string()).optional().describe('Involved token ids.'),
     edges: z.array(z.tuple([z.string(), z.string()])).optional(),
-    context: z.record(z.unknown()).optional(),
+    context: z.record(z.string(), z.unknown()).optional(),
   })
   .describe('A validation violation to explain or fix.');
 
@@ -72,7 +72,7 @@ const insightInputShape = {
     .optional()
     .describe('Involved token ids, when not passing a full violation. WCAG: [foreground, background].'),
   context: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .optional()
     .describe('Optional known facts (e.g. { required: 4.5 }) used as a fallback when the rule cannot be rediscovered.'),
 };
