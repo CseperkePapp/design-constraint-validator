@@ -124,6 +124,11 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Check packaged CLI and MCP in a clean project
+        if: matrix.node-version == 24
+        timeout-minutes: 5
+        run: npm run check:pack
+
       - name: Validate example tokens (demo - expects violations)
         run: node cli/index.js validate --fail-on off
 

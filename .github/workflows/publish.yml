@@ -85,3 +85,63 @@ jobs:
           done
           echo "::error::design-constraint-validator@${PKG_VERSION} was not found on npm after publish."
           exit 1
+
+  mcp-registry:
+    needs: publish
+    if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Check the official MCP Registry before publishing
+        id: registry
+        run: |
+          set -euo pipefail
+          name=$(jq -r '.name | @uri' server.json)
+          version=$(jq -r '.version' server.json)
+          url="https://registry.modelcontextprotocol.io/v0.1/servers/$name/versions/$version"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          code=$(curl -sS --retry 3 -o "$RUNNER_TEMP/registry.json" -w '%{http_code}' "$url")
+          case "$code" in
+            200) echo "exists=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "exists=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Registry returned HTTP $code" && exit 1 ;;
+          esac
+
+      - name: Publish the verified npm version using GitHub OIDC
+        if: steps.registry.outputs.exists == 'false'
+        env:
+          PUBLISHER: v1.8.26
+          SHA256: 0236fbded8db89b856ac1497158895350e29343e57d6106647ee30cd570af2e6
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/mcp-publisher.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER/mcp-publisher_linux_amd64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish
+
+      - name: Verify the MCP package and stdio transport
+        env:
+          REGISTRY_URL: ${{ steps.registry.outputs.url }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            if curl -fsS "$REGISTRY_URL" | jq -e --slurpfile manifest server.json '
+              $manifest[0] as $expected |
+              .server.name == $expected.name and .server.version == $expected.version and
+              any(.server.packages[]; .registryType == "npm" and
+                .identifier == $expected.packages[0].identifier and
+                .version == $expected.version and .transport.type == "stdio")'; then
+              echo "Verified $REGISTRY_URL"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

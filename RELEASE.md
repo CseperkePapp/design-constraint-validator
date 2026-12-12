@@ -1,228 +1,66 @@
-# Release Process
+# Releasing Design Constraint Validator
 
-This document describes how to release a new version of `design-constraint-validator` to npm.
+Use a version tag on a verified commit. GitHub Actions publishes the npm package
+with provenance. Once npm confirms the exact version, the same workflow submits
+stable releases to the official MCP Registry and checks the published manifest.
+Never run a manual npm publish.
 
-## Prerequisites
+## Prepare a release
 
-Publishing runs in CI, not from your laptop, so the prerequisite is a one-time
-GitHub setup (see "Automated Releases" below):
+Use Node 24 for development and publishing. Start from a clean branch based on
+the latest main. A patch covers fixes, a minor release adds compatible features
+and a major release changes the public contract.
 
-1. An `NPM_TOKEN` secret (npm **Automation** token) is configured in the repo,
-   **or** the package is set up for npm **trusted publishing / OIDC** (preferred —
-   no long-lived token can silently expire).
-2. The token/identity has write access to the `design-constraint-validator` package.
+1. Update the changelog and run `npm ci --ignore-scripts`.
+2. Run `npm version patch --no-git-tag-version` for a patch. The npm version
+   hook synchronizes both version fields in `server.json`. Check the package,
+   lockfile and manifest together. If the intended version is already present,
+   skip the bump.
+3. Run `npm run check`, `npm audit --omit=dev`, `npm audit` and
+   `npm run check:pack`. The last command requires registry access and checks
+   the built tarball in a temporary consumer project, including the CLI version,
+   MCP handshake, six tools and order file errors. Review any audit findings.
+4. Inspect `npm pack --dry-run --json`. Commit the changelog, package, lockfile
+   and manifest together. Keep generated build files out of the commit.
+5. Merge the reviewed release branch only after CI passes. Confirm the exact
+   commit, package version, release notes, npm authorization and maintainer
+   approval before tagging.
 
-## Release Steps
+## Publish and verify
 
-### 1. Ensure Everything is Ready
+For a release already prepared on main, replace `X.Y.Z` with that exact
+version. Create the tag at the approved commit and push only that tag.
 
-```bash
-# Make sure you're on main branch with latest changes
-git checkout main
-git pull
-
-# Run all checks (tests, lint, typecheck)
-npm run check
-
-# Verify package builds correctly
-npm run build
+```sh
+git tag vX.Y.Z <approved-commit>
+git push origin refs/tags/vX.Y.Z
 ```
 
-### 2. Update Version
+Creating the same tag on the approved commit through GitHub Releases also
+triggers the workflow. A release page is optional. The SBOM workflow attaches
+JSON and XML inventories to a published GitHub Release.
 
-Choose the appropriate version bump based on changes:
+- Watch [Publish to npm](https://github.com/CseperkePapp/design-constraint-validator/actions/workflows/publish.yml).
+  The job runs the production audit, checks the build and tag, publishes and
+  polls npm. Confirm the exact version with `npm view design-constraint-validator@X.Y.Z version`.
+- Stable tag runs then use GitHub OIDC and a checksum-pinned MCP publisher
+  to submit `server.json`. Verify the identifier, version and stdio transport
+  in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=design-constraint-validator).
+- The package contains the CLI, core, adapters, themes, MCP server, manifest,
+  README and license. Use `npx -y --package design-constraint-validator dcv-mcp`
+  to launch the MCP server.
 
-```bash
-# Bug fixes (1.0.0 → 1.0.1)
-npm version patch
+## Authentication and recovery
 
-# New features (1.0.0 → 1.1.0)
-npm version minor
+The npm job supports [trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+for `CseperkePapp/design-constraint-validator` and `publish.yml` or a valid
+package-scoped publish credential in the repository's `NPM_TOKEN` secret.
+Configure authentication in the provider settings. Never commit a token or
+print it in logs. The MCP job authenticates independently with the identity
+of the tagged GitHub workflow.
 
-# Breaking changes (1.0.0 → 2.0.0)
-npm version major
-```
-
-This will:
-- Update `package.json` version
-- Create a git commit with the version
-- Create a git tag (e.g., `v1.0.1`)
-
-### 3. Push Changes
-
-```bash
-# Push commits and tags to GitHub
-git push
-git push --tags
-```
-
-### 4. CI publishes automatically (no manual `npm publish`)
-
-Pushing the `vX.Y.Z` tag in step 3 triggers `.github/workflows/publish.yml`, which:
-
-1. Builds and runs `npm run check`.
-2. Verifies the tag matches `package.json`'s version.
-3. Runs `npm publish --access public --provenance`.
-4. **Polls the npm registry and fails the run if the version is not live** — so a
-   release can never silently not happen (this is the gap that stranded `v2.0.2`).
-
-Do **not** run `npm publish` by hand — there is exactly one canonical flow
-(tag push → CI). To publish locally only as an emergency fallback, you can run the
-`publish.yml` workflow via **workflow_dispatch** from the Actions tab.
-
-### 5. Verify Publication
-
-The workflow's own verification step is authoritative. To double-check manually:
-
-```bash
-npm view design-constraint-validator version   # should show the new version
-
-# Optional: install it in a scratch dir
-mkdir /tmp/test-install && cd /tmp/test-install && npm init -y
-npm install design-constraint-validator && npx dcv --version
-```
-
-A GitHub Release is **not** required by the flow — the tag is the source of truth.
-Create one only if you want human-readable release notes.
-The SBOM workflow also runs on version tags and uploads SBOM artifacts; if you
-create a GitHub Release, the same workflow attaches `sbom.json` and `sbom.xml`
-to that release.
-
-## Version Guidelines
-
-Follow [Semantic Versioning](https://semver.org/):
-
-- **PATCH** (1.0.x) - Bug fixes, documentation updates, internal refactoring
-- **MINOR** (1.x.0) - New features, new constraint types, new CLI options (backwards compatible)
-- **MAJOR** (x.0.0) - Breaking changes, removed features, changed APIs
-
-## What Gets Published?
-
-Only files listed in `package.json` `files` array (verify with `npm pack --dry-run`):
-- `cli/`
-- `core/`
-- `mcp/` — the `dcv-mcp` MCP server
-- `adapters/`
-- `themes/`
-- `server.json` — MCP registry manifest
-- `LICENSE`
-- `README.md`
-
-Built `.js` / `.d.ts` are emitted by `prepublishOnly` (`check && build`) and ship
-via those directories even though they are not committed to git (TASK-007).
-
-**Not published:** `node_modules/`, `.git/`, `test/`, `.github/`, `docs/`, `examples/`, `tokens/`, source-only `.ts` config, etc.
-
-## Troubleshooting
-
-### "You must be logged in to publish"
-```bash
-npm login
-```
-
-### "Cannot publish over existing version"
-You're trying to publish the same version twice. Bump the version and push the new tag:
-```bash
-npm version patch
-git push && git push --tags
-```
-
-### "prepublishOnly script failed"
-Tests or lint are failing. Fix them first:
-```bash
-npm run check
-```
-
-### "Package name taken"
-The package name is already taken. Choose a different name in `package.json`.
-
-## Important Notes
-
-1. **npm packages are immutable** - Once published, you cannot change that version
-2. **Cannot unpublish after 72 hours** - Be sure before publishing
-3. **A pushed tag is the trigger** - Pushing a `vX.Y.Z` tag is what publishes to npm (via `publish.yml`). Pushing ordinary commits/branches does not.
-4. **Always test before publishing** - Run `npm run check` and test installation locally
-
-## Emergency: Unpublish
-
-Only possible within 72 hours and should be avoided:
-
-```bash
-npm unpublish design-constraint-validator@1.0.1
-```
-
-Better approach: Publish a new version with the fix.
-
-## Automated Releases (GitHub Actions)
-
-This is the **canonical (and only) release flow**. The workflow
-`.github/workflows/publish.yml` triggers on pushing a version tag (e.g. `v2.1.0`)
-and:
-1. Builds and runs all checks (`npm run check`)
-2. Verifies the tag matches `package.json`'s version
-3. Publishes to npm with provenance (using `NPM_TOKEN` / OIDC)
-4. Verifies the version is live on the npm registry, failing loudly if not
-
-### Setup
-
-1. Create an npm access token:
-   - Visit https://www.npmjs.com/settings/YOUR_USERNAME/tokens
-   - Click "Generate New Token" → "Automation"
-   - Copy the token
-
-2. Add it to GitHub secrets:
-   - Go to https://github.com/CseperkePapp/design-constraint-validator/settings/secrets/actions
-   - Click "New repository secret"
-   - Name: `NPM_TOKEN`
-   - Value: paste your npm token
-   - Click "Add secret"
-
-3. Tag the release commit to trigger the workflow:
-
-   ```bash
-   # Case A — package.json is NOT yet at the target version: bump it (this also
-   # creates the matching tag):
-   npm version minor   # or patch / major
-
-   # Case B — package.json is ALREADY at the target version (do NOT run
-   # `npm version`, or you'll over-bump). Just create the matching tag:
-   git tag vX.Y.Z
-
-   # Either case, push commits + tag:
-   git push && git push --tags
-   ```
-
-   `publish.yml` fails the run if the tag does not match `package.json`'s version,
-   so a mismatched tag can't publish the wrong version.
-
-The workflow will handle publishing automatically.
-
-**Note:** VS Code may show warnings in `publish.yml` about `secrets.NPM_TOKEN` being "unrecognized". This is a false positive from the editor's schema validator—the workflow will run correctly once the secret is configured in GitHub.
-
-### Optional: trusted publishing (OIDC) — no long-lived token
-
-`publish.yml` already requests an OIDC identity (`permissions: id-token: write`)
-and publishes with `--provenance`. You can switch from the `NPM_TOKEN` secret to
-**npm trusted publishing**, so there is no long-lived token that can silently
-expire (a candidate cause of the v2.0.2 miss).
-
-**Order matters — configure npm first, or the publish will fail for lack of auth:**
-
-1. On npmjs.com → the `design-constraint-validator` package → **Settings →
-   Trusted Publishers** → add a **GitHub Actions** publisher:
-   - Repository: `CseperkePapp/design-constraint-validator`
-   - Workflow: `publish.yml`
-2. Then, in `.github/workflows/publish.yml`, drop the token env from the publish
-   step (npm ≥ 11.5 picks up the OIDC credential automatically):
-
-   ```yaml
-   - run: npm publish --access public --provenance
-     # remove:
-     #   env:
-     #     NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-   ```
-
-3. The `NPM_TOKEN` secret can then be deleted.
-
-Left as the token flow by default so the first release works with only the secret
-configured; switch to OIDC when you're ready.
+If npm fails, check whether the exact version already exists before retrying.
+If it is absent, correct the authorization or other failure and rerun the
+failed job on the original tag. If only MCP failed, rerun failed jobs so npm
+is left alone. An existing MCP entry is verified without resubmitting it.
+Never overwrite a published version or move a published tag.
