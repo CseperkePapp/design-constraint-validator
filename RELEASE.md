@@ -55,12 +55,19 @@ Leaving the tag blank generates workflow artifacts only.
 
 ## Authentication and recovery
 
-The npm job supports [trusted publishing](https://docs.npmjs.com/trusted-publishers/)
-for `CseperkePapp/design-constraint-validator` and `publish.yml` or a valid
-package-scoped publish credential in the repository's `NPM_TOKEN` secret.
-Configure authentication in the provider settings. Never commit a token or
-print it in logs. The MCP job authenticates independently with the identity
-of the tagged GitHub workflow.
+The npm job authenticates only with [trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+No long-lived npm token is stored in the repository. On npmjs.com, the package's
+**Settings → Trusted Publisher** must name GitHub Actions, the repository
+`CseperkePapp/design-constraint-validator` and the workflow file `publish.yml`.
+The job needs `id-token: write` and npm 11.5.1 or later, which Node 24 provides.
+Never commit a token or print it in logs. The MCP job authenticates independently
+with the identity of the tagged GitHub workflow.
+
+If npm answers `E404 Not Found` on `PUT`, it rejected the publish credential:
+check the trusted publisher settings before anything else. Tags created before
+this change still pass the old `NPM_TOKEN` secret. Before rerunning a failed job
+on such a tag, configure the trusted publisher and delete the `NPM_TOKEN` secret,
+so the job can only authenticate with its OIDC identity.
 
 If npm fails, check whether the exact version already exists before retrying.
 If it is absent, correct the authorization or other failure and rerun the
