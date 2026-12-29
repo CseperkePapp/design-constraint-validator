@@ -26,6 +26,17 @@ This is **not** a schema linter; it's a **reasoning validator** for values and r
 
 ## Installation
 
+> **Current fixed release: [DCV 2.3.1](https://github.com/CseperkePapp/design-constraint-validator/releases/tag/v2.3.1).** It corrects malformed order-file validation and MCP startup through npm shims. npm and the official MCP Registry currently still serve 2.3.0. Install the same package directly from the official GitHub release until registry publication is complete:
+>
+> ```bash
+> npm install -D --ignore-scripts https://github.com/CseperkePapp/design-constraint-validator/releases/download/v2.3.1/design-constraint-validator-2.3.1.tgz
+> npx --offline --no-install dcv --version
+> ```
+>
+> Expected version: `2.3.1`. The [release notes](https://github.com/CseperkePapp/design-constraint-validator/releases/tag/v2.3.1) include the checksum and temporary MCP setup. No npm account is needed to download the public tarball.
+
+Standard registry installation (currently 2.3.0):
+
 ```bash
 # Local (recommended)
 npm i -D design-constraint-validator
@@ -121,7 +132,7 @@ See **[API Reference](docs/API.md)** for complete programmatic usage.
 
 ## Use from AI agents (MCP)
 
-DCV ships a second binary, `dcv-mcp`, that exposes the validator over MCP stdio for agent clients. Add it to a Claude Desktop or generic MCP client config like this:
+DCV ships a second binary, `dcv-mcp`, that exposes the validator over MCP stdio for agent clients. To run the corrected 2.3.1 while npm publication is pending, use the [GitHub release's local MCP setup](https://github.com/CseperkePapp/design-constraint-validator/releases/tag/v2.3.1#install-231-directly-from-github-temporary). The standard registry configuration below currently resolves to 2.3.0:
 
 ```json
 {
