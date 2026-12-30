@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # Required for npm provenance
+      id-token: write # Required for npm trusted publishing (OIDC) and provenance
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -66,9 +66,12 @@ jobs:
           fi
           echo "Publishing design-constraint-validator@$PKG_VERSION"
 
+      # Authenticates with npm trusted publishing: npm (11.5.1+, bundled with
+      # Node 24) exchanges this job's GitHub OIDC identity for a short-lived
+      # publish credential. No long-lived NPM_TOKEN secret is used. The trusted
+      # publisher must be configured on npmjs.com for this repository and
+      # `publish.yml` (see RELEASE.md, "Authentication and recovery").
       - run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       # Success check: poll the registry for the version we just published and
       # fail the run if it is not visible. Releases must never silently not land.
